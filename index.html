@@ -126,6 +126,26 @@
       </div>
     </div>
 
+    <!-- AUDIT STATUS & COMPLIANCE BAR -->
+    <div class="bg-white border border-teal-200 rounded-xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center space-x-4 flex-wrap gap-2">
+        <span class="inline-flex items-center bg-teal-50 text-teal-800 px-2.5 py-1 rounded-md border border-teal-200 font-semibold">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 mr-1.5 text-teal-700"></i> SOP 205 (v1.0)
+        </span>
+        <div class="flex items-center space-x-1.5">
+          <span class="text-slate-500 font-medium">Date Conducted:</span>
+          <input type="text" id="app-audit-date" value="November 9, 2026" onchange="updateAuditMetaFromInput()" class="px-2.5 py-1 border border-slate-300 rounded-md font-bold text-slate-800 focus:ring-1 focus:ring-teal-600 focus:outline-none w-40 bg-slate-50 hover:bg-white transition" title="Date of this inventory verification">
+        </div>
+        <div class="flex items-center space-x-1.5">
+          <span class="text-slate-500 font-medium">Performed By:</span>
+          <input type="text" id="app-performed-by" value="Marie Lorraine Arcala" onchange="updateAuditMetaFromInput()" class="px-2.5 py-1 border border-slate-300 rounded-md font-bold text-slate-800 focus:ring-1 focus:ring-teal-600 focus:outline-none w-52 bg-slate-50 hover:bg-white transition" title="Histotechnologist who conducted inventory">
+        </div>
+      </div>
+      <div class="text-[11px] text-teal-700 italic flex items-center">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 mr-1 text-teal-600"></i> Bi-weekly verification cycle
+      </div>
+    </div>
+
     <!-- FILTER & SEARCH BAR -->
     <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
       <div class="flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -522,10 +542,14 @@
         </div>
 
         <!-- File Preview Area -->
-        <div id="import-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1.5">
+        <div id="import-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
           <div class="flex items-center justify-between text-slate-800 font-bold">
             <span id="import-file-name" class="flex items-center"><i data-lucide="file-check" class="w-4 h-4 mr-1 text-emerald-600"></i> File ready</span>
-            <span id="import-row-count" class="bg-teal-100 text-teal-900 px-2 py-0.5 rounded font-mono">0 items</span>
+            <span id="import-row-count" class="bg-teal-100 text-teal-900 px-2.5 py-0.5 rounded font-mono font-bold">0 items</span>
+          </div>
+          <div id="import-meta-preview" class="grid grid-cols-2 gap-2 bg-white p-2 rounded border border-slate-200 text-[11px]">
+            <div><span class="text-slate-400 block">Date Conducted:</span> <strong id="import-detected-date" class="text-slate-800">N/A</strong></div>
+            <div><span class="text-slate-400 block">Performed By:</span> <strong id="import-detected-person" class="text-slate-800">N/A</strong></div>
           </div>
           <p id="import-sample-text" class="text-slate-500 italic truncate"></p>
         </div>
@@ -2728,7 +2752,11 @@
       const tbody = document.getElementById("audit-table-body");
       const today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
       
-      document.getElementById("print-audit-date").innerText = today;
+      const auditDateToPrint = inventoryMeta.auditDate || today;
+      const performedByToPrint = inventoryMeta.performedBy || "Marie Lorraine Arcala";
+
+      document.getElementById("print-audit-date").innerText = auditDateToPrint;
+      document.getElementById("print-performed-by").innerText = performedByToPrint;
       document.getElementById("print-timestamp").innerText = `Printed: ${today} ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
 
       tbody.innerHTML = reagents.map(item => {
@@ -2856,9 +2884,66 @@
 
 
     // ----------------------------------------------------
-    // IMPORT EXCEL / CSV ENGINE
+    // INVENTORY METADATA & AUDIT LOG
+    // ----------------------------------------------------
+    const META_STORAGE_KEY = "histology_inventory_meta_v1";
+    let inventoryMeta = {
+      auditDate: "November 9, 2026",
+      performedBy: "Marie Lorraine Arcala"
+    };
+
+    function loadMeta() {
+      const saved = localStorage.getItem(META_STORAGE_KEY);
+      if (saved) {
+        try {
+          inventoryMeta = JSON.parse(saved);
+        } catch (e) {
+          inventoryMeta = { auditDate: "November 9, 2026", performedBy: "Marie Lorraine Arcala" };
+        }
+      }
+      renderMetaUI();
+    }
+
+    function saveAuditMeta() {
+      localStorage.setItem(META_STORAGE_KEY, JSON.stringify(inventoryMeta));
+      renderMetaUI();
+    }
+
+    function updateAuditMetaFromInput() {
+      const dInput = document.getElementById("app-audit-date");
+      const pInput = document.getElementById("app-performed-by");
+      if (dInput) inventoryMeta.auditDate = dInput.value.trim();
+      if (pInput) inventoryMeta.performedBy = pInput.value.trim();
+      saveAuditMeta();
+      showToast("Audit date & personnel updated!");
+    }
+
+    function renderMetaUI() {
+      const dInput = document.getElementById("app-audit-date");
+      const pInput = document.getElementById("app-performed-by");
+      if (dInput) dInput.value = inventoryMeta.auditDate || "";
+      if (pInput) pInput.value = inventoryMeta.performedBy || "";
+    }
+
+    // Date Helper for detecting dates in header rows
+    function isDateString(str) {
+      if (!str) return false;
+      if (typeof str === 'number' && str > 30000 && str < 60000) return true;
+      const s = String(str).toLowerCase().trim();
+      const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+                      'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const hasMonth = months.some(m => s.includes(m));
+      const hasNumericDate = /\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/.test(s);
+      const hasYear = /\b20\d{2}\b/.test(s);
+      return (hasMonth && hasYear) || hasNumericDate;
+    }
+
+    // ----------------------------------------------------
+    // IMPORT EXCEL / CSV ENGINE (Fixed for Header on Row 7)
     // ----------------------------------------------------
     let parsedImportData = null;
+    let uploadedAuditDate = '';
+    let uploadedPerformedBy = '';
 
     function handleFileSelect(event) {
       const file = event.target.files[0];
@@ -2866,50 +2951,116 @@
 
       const fileName = file.name;
       const ext = fileName.split('.').pop().toLowerCase();
-
       const reader = new FileReader();
 
       reader.onload = function(e) {
         try {
-          let rows = [];
+          let raw2D = [];
+
           if (ext === 'csv') {
-            // Parse CSV text
             const text = e.target.result;
             if (typeof XLSX !== 'undefined') {
-              const workbook = XLSX.read(text, { type: 'string' });
-              const firstSheet = workbook.SheetNames[0];
-              rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: '' });
+              const workbook = XLSX.read(text, { type: 'string', raw: false });
+              const sheetName = workbook.SheetNames[0];
+              raw2D = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
             } else {
-              rows = parseCSVText(text);
+              raw2D = parseCSVTo2D(text);
             }
           } else {
             // Excel (.xlsx, .xls)
             const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheet = workbook.SheetNames[0];
-            rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: '' });
+            const workbook = XLSX.read(data, { type: 'array', raw: false });
+            const sheetName = workbook.SheetNames[0];
+            raw2D = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
           }
 
-          if (!rows || rows.length === 0) {
+          if (!raw2D || raw2D.length === 0) {
             showToast("No data rows found in the selected file!", true);
             return;
           }
 
-          // Parse rows into reagents data structure
-          parsedImportData = rows.map((r, idx) => parseUploadedRow(r, idx)).filter(r => r !== null);
+          // 1. Scan rows 0 to 8 for "Date Inventory Conducted" and "Inventory Performed by"
+          uploadedAuditDate = '';
+          uploadedPerformedBy = '';
+
+          for (let r = 0; r < Math.min(8, raw2D.length); r++) {
+            const row = raw2D[r];
+            for (let c = 0; c < row.length; c++) {
+              const cellVal = String(row[c] || '').trim();
+              const lower = cellVal.toLowerCase();
+
+              if (lower.includes('date inventory') || lower.includes('inventory performed') || lower.includes('conducted')) {
+                for (let nextC = c + 1; nextC < row.length; nextC++) {
+                  const val = String(row[nextC] || '').trim();
+                  if (val && !val.toLowerCase().includes('manager') && !val.toLowerCase().includes('review') && !val.toLowerCase().includes('initial')) {
+                    if (isDateString(val)) {
+                      if (!uploadedAuditDate) uploadedAuditDate = val;
+                    } else if (!uploadedPerformedBy) {
+                      uploadedPerformedBy = val;
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // 2. Locate the real table header row (e.g. Row 7 in Histology 205)
+          let headerRowIdx = -1;
+          let headers = [];
+
+          for (let r = 0; r < Math.min(20, raw2D.length); r++) {
+            const row = raw2D[r];
+            const rowStr = row.map(cell => String(cell || '').toLowerCase()).join(' ');
+
+            const hasRef = rowStr.includes('reference') || rowStr.includes('ref #') || rowStr.includes('catalog');
+            const hasName = rowStr.includes('item name') || rowStr.includes('reagent') || rowStr.includes('name');
+            const hasMfg = rowStr.includes('manufacturer') || rowStr.includes('mfg');
+            const hasQty = rowStr.includes('qty') || rowStr.includes('quantity') || rowStr.includes('stock');
+
+            if ((hasRef || hasName) && (hasMfg || hasQty)) {
+              headerRowIdx = r;
+              headers = row.map(h => String(h || '').trim());
+              break;
+            }
+          }
+
+          if (headerRowIdx === -1) {
+            showToast("Could not recognize table headers (Reference #, Item Name, etc.) in the file!", true);
+            return;
+          }
+
+          // 3. Extract data rows
+          const rowsObjects = [];
+          for (let r = headerRowIdx + 1; r < raw2D.length; r++) {
+            const row = raw2D[r];
+            if (!row || !row.some(c => String(c).trim() !== '')) continue;
+            const rowObj = {};
+            headers.forEach((h, colIdx) => {
+              if (h) {
+                rowObj[h] = row[colIdx] !== undefined ? row[colIdx] : '';
+              }
+            });
+            rowsObjects.push(rowObj);
+          }
+
+          // 4. Parse rows into reagents data structure
+          parsedImportData = rowsObjects.map((r, idx) => parseUploadedRow(r, idx)).filter(r => r !== null);
 
           if (parsedImportData.length === 0) {
-            showToast("Could not recognize reagent columns in this file!", true);
+            showToast("No valid reagent items found in table rows!", true);
             return;
           }
 
           // Show preview
           document.getElementById("import-preview-box").classList.remove("hidden");
           document.getElementById("import-file-name").innerHTML = `<i data-lucide="file-check" class="w-4 h-4 mr-1 text-emerald-600"></i> ${fileName}`;
-          document.getElementById("import-row-count").innerText = `${parsedImportData.length} items found`;
+          document.getElementById("import-row-count").innerText = `${parsedImportData.length} reagents found`;
           
+          document.getElementById("import-detected-date").innerText = uploadedAuditDate || "Not in file (keep current)";
+          document.getElementById("import-detected-person").innerText = uploadedPerformedBy || "Not in file (keep current)";
+
           const sampleNames = parsedImportData.slice(0, 3).map(i => i.name).join(", ");
-          document.getElementById("import-sample-text").innerText = `Preview: ${sampleNames}...`;
+          document.getElementById("import-sample-text").innerText = `Sample: ${sampleNames}...`;
           
           document.getElementById("confirm-import-btn").disabled = false;
           lucide.createIcons();
@@ -2925,6 +3076,42 @@
       } else {
         reader.readAsArrayBuffer(file);
       }
+    }
+
+    // Helper fallback for CSV 2D parsing if XLSX is offline
+    function parseCSVTo2D(text) {
+      const lines = [];
+      let curLine = [];
+      let curCell = '';
+      let inQuote = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"') {
+          if (inQuote && text[i+1] === '"') {
+            curCell += '"';
+            i++;
+          } else {
+            inQuote = !inQuote;
+          }
+        } else if (ch === ',' && !inQuote) {
+          curLine.push(curCell);
+          curCell = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuote) {
+          if (ch === '\r' && text[i+1] === '\n') i++;
+          curLine.push(curCell);
+          curCell = '';
+          if (curLine.length > 1 || curLine[0].trim() !== '') lines.push(curLine);
+          curLine = [];
+        } else {
+          curCell += ch;
+        }
+      }
+      if (curCell || curLine.length > 0) {
+        curLine.push(curCell);
+        lines.push(curLine);
+      }
+      return lines;
     }
 
     // Smart Row Parser for both Lab SOP 205 and App Export formats
@@ -3095,7 +3282,6 @@
       if (mode === 'replace') {
         reagents = parsedImportData;
       } else {
-        // Merge mode: update existing by ref or name, add new
         parsedImportData.forEach(newR => {
           const existing = reagents.find(r => (r.ref && r.ref === newR.ref) || r.name.toLowerCase() === newR.name.toLowerCase());
           if (existing) {
@@ -3106,9 +3292,18 @@
         });
       }
 
+      // Update Audit Metadata if detected in spreadsheet
+      if (uploadedAuditDate) {
+        inventoryMeta.auditDate = uploadedAuditDate;
+      }
+      if (uploadedPerformedBy) {
+        inventoryMeta.performedBy = uploadedPerformedBy;
+      }
+      saveAuditMeta();
+
       saveData();
       closeModal('import-modal');
-      showToast(`Successfully imported ${parsedImportData.length} reagents from spreadsheet!`);
+      showToast(`Imported ${parsedImportData.length} reagents from ${uploadedPerformedBy ? uploadedPerformedBy + "'s" : "uploaded"} sheet!`);
       parsedImportData = null;
       document.getElementById('import-file-input').value = '';
       document.getElementById('import-preview-box').classList.add('hidden');
@@ -3186,6 +3381,7 @@
     }
 
     // Initialize
+    loadMeta();
     loadData();
   </script>
 </body>

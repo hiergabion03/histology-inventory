@@ -174,13 +174,21 @@ You can now freely move data between Excel and the app with zero manual re-typin
 ### 📥 1. Uploading / Importing an Excel or CSV File
 * Click **`📥 Import`** in the top navigation bar.
 * Drag and drop your `.xlsx`, `.xls`, or `.csv` spreadsheet file (or click to browse).
+* **Automatic Header & Metadata Recognition:**
+  * The app automatically skips the title and instruction rows (Rows 1–6) and locates your table headers on **Row 7** (`Reference #`, `Manufacturer`, `Item Name`, etc.).
+  * It automatically extracts the **Date Conducted** (e.g. *November 9, 2026*) and **Inventory Performed By** (e.g. *Marie Lorraine Arcala*) from Rows 3 & 4.
 * Choose your import action:
   * **Replace Current Inventory:** Wipes the current list and replaces it with the uploaded file (ideal when syncing with a master departmental inventory).
   * **Merge & Update:** Updates counts and lot numbers for existing items, and automatically appends any new reagents found in the file.
-* The app automatically shows a preview of how many reagents were found. Click **"Import Reagents"** to apply it instantly!
-* *Smart Recognition:* The app automatically recognizes both the official **Histology 205 (v1.0)** lab spreadsheet format and standard CSV exports.
+* The preview box confirms the file name, number of reagents, date, and technician name. Click **"Import Reagents"** to apply it instantly!
 
-### 📤 2. Exporting / Downloading Files
+### 📋 2. Live Audit Compliance Bar
+* Right below the KPI dashboard, an active compliance bar displays:
+  * **Date Conducted:** (e.g. *November 9, 2026*)
+  * **Performed By:** (e.g. *Marie Lorraine Arcala*)
+* These can be updated manually anytime and are automatically synced to your **`🖨️ Bi-Weekly Audit Print`** sheets for supervisor review.
+
+### 📤 3. Exporting / Downloading Files
 * Click **`📤 Export`** in the top navigation bar to choose your format:
   * **Download Excel Spreadsheet (.xlsx):** Generates a clean, native Excel workbook with auto-sized column widths, ready to email to your supervisor or purchasing department.
   * **Download CSV File (.csv):** Standard spreadsheet format that opens in Excel, Numbers, or Google Sheets.
