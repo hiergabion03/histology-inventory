@@ -14,6 +14,7 @@ Welcome! This app was built specifically for your histology bench workflow. It r
   * Even a massive hospital pathology core lab running full Immunohistochemistry (IHC) antibody libraries tracks around **1,000 to 2,000** items.
   * **You will never run out of space.** You can add all your routine stains, special stains, IHC antibodies, decalcifiers, fixatives, and paraffin wax supplies with room to spare.
 * **Speed:** It runs instantly. Searching and filtering across hundreds of bottles takes less than a millisecond.
+* **Large inventories:** The app displays 100 reagents per page. Search and filters still include the full inventory.
 
 ---
 

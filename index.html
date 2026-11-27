@@ -163,7 +163,7 @@
 
         <!-- Quick Filter Buttons -->
         <div class="flex flex-wrap gap-1.5 w-full md:w-auto text-xs" id="filter-pills">
-          <button onclick="setFilter('ALL')" class="filter-pill active px-3 py-1.5 rounded-full font-medium bg-teal-800 text-white">All (60)</button>
+          <button id="all-items-filter" onclick="setFilter('ALL')" class="filter-pill active px-3 py-1.5 rounded-full font-medium bg-teal-800 text-white">All (60)</button>
           <button onclick="setFilter('LOW_STOCK')" class="filter-pill px-3 py-1.5 rounded-full font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center">
             <span class="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span> Needs Order
           </button>
@@ -176,7 +176,7 @@
       <!-- Test Purpose / Stain Kit Quick Selector -->
       <div class="pt-2 border-t border-slate-100 flex items-center gap-2 overflow-x-auto text-xs py-1">
         <span class="text-slate-400 font-medium whitespace-nowrap">Filter by Stain:</span>
-        <button onclick="setStainFilter('ALL')" class="stain-pill active text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md font-medium whitespace-nowrap">All (60)</button>
+        <button id="all-stains-filter" onclick="setStainFilter('ALL')" class="stain-pill active text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md font-medium whitespace-nowrap">All (60)</button>
         <button onclick="setStainFilter('Movat')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Movat (Pentachrome)</button>
         <button onclick="setStainFilter('Trichrome')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Trichrome (Masson's)</button>
         <button onclick="setStainFilter('Reticulin')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Reticulin (G&S)</button>
@@ -519,12 +519,14 @@
 
       <div class="space-y-4 text-sm">
         <!-- Dropzone / File Picker -->
-        <div class="border-2 border-dashed border-teal-300 rounded-xl p-5 text-center bg-teal-50/40 hover:bg-teal-50 transition cursor-pointer" onclick="document.getElementById('import-file-input').click()">
+        <div id="import-dropzone" class="border-2 border-dashed border-teal-300 rounded-xl p-5 text-center bg-teal-50/40 hover:bg-teal-50 transition cursor-pointer">
           <i data-lucide="upload-cloud" class="w-10 h-10 mx-auto text-teal-600 mb-2"></i>
-          <p class="font-bold text-slate-800 text-sm">Click to select or drop Excel / CSV file</p>
+          <p class="font-bold text-slate-800 text-sm">Select or drop an Excel / CSV file</p>
           <p class="text-xs text-slate-500 mt-0.5">Supports <strong>.xlsx, .xls, .csv</strong></p>
+          <button type="button" onclick="document.getElementById('import-file-input').click()" class="mt-2 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 text-xs font-medium hover:bg-teal-50">Choose file</button>
           <input type="file" id="import-file-input" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileSelect(event)">
         </div>
+        <p id="import-status" class="hidden text-xs text-teal-700" role="status" aria-live="polite"></p>
 
         <!-- Import Mode Selection -->
         <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2 text-xs">
@@ -2370,6 +2372,8 @@
       document.getElementById("kpi-low-stock").innerText = lowStockCount;
       document.getElementById("kpi-expiring").innerText = expiringCount;
       document.getElementById("kpi-in-use").innerText = totalInUse;
+      document.getElementById("all-items-filter").innerText = `All (${reagents.length})`;
+      document.getElementById("all-stains-filter").innerText = `All (${reagents.length})`;
     }
 
     // Filter controls
@@ -2403,7 +2407,11 @@
     // ----------------------------------------------------
     // RENDER INVENTORY CARDS WITH MULTI-LOT BREAKDOWN
     // ----------------------------------------------------
-    function renderInventory() {
+    const INVENTORY_PAGE_SIZE = 100;
+    let inventoryPage = 0;
+
+    function renderInventory(resetPage = true) {
+      if (resetPage) inventoryPage = 0;
       const container = document.getElementById("inventory-container");
       const searchQuery = (document.getElementById("search-input").value || "").toLowerCase().trim();
 
@@ -2435,6 +2443,8 @@
         return true;
       });
 
+      const pageCount = Math.max(1, Math.ceil(filtered.length / INVENTORY_PAGE_SIZE));
+      inventoryPage = Math.min(inventoryPage, pageCount - 1);
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="text-center py-12 bg-white rounded-xl border border-slate-200 p-8">
@@ -2447,7 +2457,20 @@
         return;
       }
 
-      container.innerHTML = filtered.map(item => {
+      const firstVisible = inventoryPage * INVENTORY_PAGE_SIZE;
+      const visibleItems = filtered.slice(firstVisible, firstVisible + INVENTORY_PAGE_SIZE);
+      const paginationHtml = pageCount > 1 ? `
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-3 text-xs">
+          <span class="text-slate-600">Showing ${firstVisible + 1}-${Math.min(firstVisible + INVENTORY_PAGE_SIZE, filtered.length)} of ${filtered.length} reagents</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="changeInventoryPage(-1)" ${inventoryPage === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
+            <span class="text-slate-500">Page ${inventoryPage + 1} of ${pageCount}</span>
+            <button type="button" onclick="changeInventoryPage(1)" ${inventoryPage === pageCount - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Next</button>
+          </div>
+        </div>
+      ` : '';
+
+      container.innerHTML = visibleItems.map(item => {
         const total = item.stock + item.inUse;
         const isLow = total <= item.min || item.stock === 0;
 
@@ -2676,9 +2699,14 @@
             </div>
           </div>
         `;
-      }).join("");
+      }).join("") + paginationHtml;
 
       lucide.createIcons();
+    }
+
+    function changeInventoryPage(direction) {
+      inventoryPage += direction;
+      renderInventory(false);
     }
 
     // ----------------------------------------------------
@@ -2705,6 +2733,33 @@
       openModal("add-item-modal");
     }
 
+    function reconcileBatchQuantity(batches, desiredQty, createBatch) {
+      const adjusted = Array.isArray(batches) ? [...batches] : [];
+      const currentQty = adjusted.reduce((total, batch) => total + (parseInt(batch.qty, 10) || 0), 0);
+      let difference = desiredQty - currentQty;
+
+      if (difference > 0) {
+        if (adjusted.length > 0) {
+          const lastBatch = adjusted[adjusted.length - 1];
+          lastBatch.qty = (parseInt(lastBatch.qty, 10) || 0) + difference;
+        } else {
+          adjusted.push({ ...createBatch(), qty: difference });
+        }
+      } else {
+        let remainingToRemove = -difference;
+        while (remainingToRemove > 0 && adjusted.length > 0) {
+          const lastBatch = adjusted[adjusted.length - 1];
+          const batchQty = parseInt(lastBatch.qty, 10) || 0;
+          const removed = Math.min(batchQty, remainingToRemove);
+          lastBatch.qty = batchQty - removed;
+          remainingToRemove -= removed;
+          if (lastBatch.qty <= 0) adjusted.pop();
+        }
+      }
+
+      return adjusted;
+    }
+
     function saveReagent(e) {
       e.preventDefault();
       const editId = document.getElementById("form-id").value;
@@ -2726,6 +2781,17 @@
       if (editId) {
         const item = reagents.find(r => r.id === editId);
         Object.assign(item, data);
+        item.stockBatches = reconcileBatchQuantity(item.stockBatches, data.stock, () => ({
+          id: 'stk_' + Date.now(),
+          lot: data.lot,
+          exp: data.exp
+        }));
+        item.inUseBatches = reconcileBatchQuantity(item.inUseBatches, data.inUse, () => ({
+          id: 'iu_' + Date.now(),
+          lot: data.lot,
+          exp: data.exp,
+          fill: 'FULL'
+        }));
         showToast("Reagent updated successfully!");
       } else {
         const newItem = {
@@ -2830,14 +2896,16 @@
         ];
       });
 
-      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-      const encodedUri = encodeURI(csvContent);
+      const csvContent = [headers.join(","), ...rows.map(e => e.join(","))].join("\r\n");
+      const csvBlob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8" });
+      const downloadUrl = URL.createObjectURL(csvBlob);
       const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
+      link.setAttribute("href", downloadUrl);
       link.setAttribute("download", `Histology_Inventory_Export_${new Date().toISOString().slice(0,10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       showToast("Inventory exported to CSV successfully!");
     }
 
@@ -2944,36 +3012,37 @@
     let parsedImportData = null;
     let uploadedAuditDate = '';
     let uploadedPerformedBy = '';
+    let importInProgress = false;
 
-    function handleFileSelect(event) {
-      const file = event.target.files[0];
+    async function handleFileSelect(event) {
+      const file = (event.target && event.target.files && event.target.files[0]) ||
+        (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]);
       if (!file) return;
 
+      if (importInProgress) return;
       const fileName = file.name;
       const ext = fileName.split('.').pop().toLowerCase();
-      const reader = new FileReader();
+      const input = document.getElementById('import-file-input');
+      const status = document.getElementById('import-status');
+      const confirmButton = document.getElementById('confirm-import-btn');
+      input.value = '';
 
-      reader.onload = function(e) {
-        try {
-          let raw2D = [];
+      if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+        showToast("Choose an .xlsx, .xls, or .csv file.", true);
+        return;
+      }
 
-          if (ext === 'csv') {
-            const text = e.target.result;
-            if (typeof XLSX !== 'undefined') {
-              const workbook = XLSX.read(text, { type: 'string', raw: false });
-              const sheetName = workbook.SheetNames[0];
-              raw2D = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
-            } else {
-              raw2D = parseCSVTo2D(text);
-            }
-          } else {
-            // Excel (.xlsx, .xls)
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array', raw: false });
-            const sheetName = workbook.SheetNames[0];
-            raw2D = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
-          }
+      importInProgress = true;
+      parsedImportData = null;
+      uploadedAuditDate = '';
+      uploadedPerformedBy = '';
+      confirmButton.disabled = true;
+      document.getElementById("import-preview-box").classList.add("hidden");
+      status.textContent = "Reading spreadsheet…";
+      status.classList.remove("hidden");
 
+      try {
+          const raw2D = await readSpreadsheetRows(file, ext, status);
           if (!raw2D || raw2D.length === 0) {
             showToast("No data rows found in the selected file!", true);
             return;
@@ -3030,7 +3099,7 @@
           }
 
           // 3. Extract data rows
-          const rowsObjects = [];
+          parsedImportData = [];
           for (let r = headerRowIdx + 1; r < raw2D.length; r++) {
             const row = raw2D[r];
             if (!row || !row.some(c => String(c).trim() !== '')) continue;
@@ -3040,11 +3109,14 @@
                 rowObj[h] = row[colIdx] !== undefined ? row[colIdx] : '';
               }
             });
-            rowsObjects.push(rowObj);
-          }
 
-          // 4. Parse rows into reagents data structure
-          parsedImportData = rowsObjects.map((r, idx) => parseUploadedRow(r, idx)).filter(r => r !== null);
+            const parsedRow = parseUploadedRow(rowObj, parsedImportData.length);
+            if (parsedRow) parsedImportData.push(parsedRow);
+            if (r % 250 === 0) {
+              status.textContent = `Preparing import… ${r - headerRowIdx} of ${raw2D.length - headerRowIdx - 1} rows`;
+              await new Promise(resolve => setTimeout(resolve, 0));
+            }
+          }
 
           if (parsedImportData.length === 0) {
             showToast("No valid reagent items found in table rows!", true);
@@ -3053,7 +3125,7 @@
 
           // Show preview
           document.getElementById("import-preview-box").classList.remove("hidden");
-          document.getElementById("import-file-name").innerHTML = `<i data-lucide="file-check" class="w-4 h-4 mr-1 text-emerald-600"></i> ${fileName}`;
+          document.getElementById("import-file-name").textContent = fileName;
           document.getElementById("import-row-count").innerText = `${parsedImportData.length} reagents found`;
           
           document.getElementById("import-detected-date").innerText = uploadedAuditDate || "Not in file (keep current)";
@@ -3063,20 +3135,117 @@
           document.getElementById("import-sample-text").innerText = `Sample: ${sampleNames}...`;
           
           document.getElementById("confirm-import-btn").disabled = false;
-          lucide.createIcons();
-
-        } catch (err) {
-          console.error("Import error:", err);
-          showToast("Error reading spreadsheet: " + err.message, true);
+          status.textContent = "Spreadsheet ready to import.";
+      } catch (err) {
+        console.error("Import error:", err);
+        showToast("Error reading spreadsheet: " + err.message, true);
+      } finally {
+        importInProgress = false;
+        if (!parsedImportData || parsedImportData.length === 0) {
+          status.classList.add("hidden");
         }
-      };
-
-      if (ext === 'csv') {
-        reader.readAsText(file);
-      } else {
-        reader.readAsArrayBuffer(file);
       }
     }
+
+    async function readSpreadsheetRows(file, ext, status) {
+      const buffer = await file.arrayBuffer();
+      const xlsxScript = document.querySelector('script[src*="xlsx"]');
+      const xlsxUrl = xlsxScript && xlsxScript.src;
+      if (!xlsxUrl || typeof Worker === 'undefined') {
+        status.textContent = "Using in-page processing…";
+        return readSpreadsheetRowsOnMainThread(buffer, ext);
+      }
+
+      const workerSource = `
+        importScripts(${JSON.stringify(xlsxUrl)});
+        self.onmessage = function(event) {
+          try {
+            const ext = event.data.ext;
+            const data = ext === 'csv'
+              ? new TextDecoder().decode(event.data.buffer)
+              : new Uint8Array(event.data.buffer);
+            const workbook = XLSX.read(data, { type: ext === 'csv' ? 'string' : 'array', raw: false, dense: true });
+            const sheetName = workbook.SheetNames[0];
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
+            self.postMessage({ rows: rows });
+          } catch (error) {
+            self.postMessage({ error: error.message || String(error) });
+          }
+        };
+      `;
+
+      let worker;
+      let workerUrl;
+      try {
+        workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
+        worker = new Worker(workerUrl);
+      } catch (error) {
+        if (workerUrl) URL.revokeObjectURL(workerUrl);
+        status.textContent = "Using in-page processing…";
+        return readSpreadsheetRowsOnMainThread(buffer, ext);
+      }
+
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => {
+          worker.terminate();
+          URL.revokeObjectURL(workerUrl);
+        };
+        worker.onmessage = event => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (event.data.error) reject(new Error(event.data.error));
+          else resolve(event.data.rows);
+        };
+        worker.onerror = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          status.textContent = "Using in-page processing…";
+          file.arrayBuffer()
+            .then(fallbackBuffer => readSpreadsheetRowsOnMainThread(fallbackBuffer, ext))
+            .then(resolve, reject);
+        };
+        status.textContent = "Parsing spreadsheet in the background…";
+        worker.postMessage({ ext, buffer }, [buffer]);
+      });
+    }
+
+    function readSpreadsheetRowsOnMainThread(buffer, ext) {
+      if (ext === 'csv' && typeof XLSX === 'undefined') {
+        return parseCSVTo2D(new TextDecoder().decode(buffer));
+      }
+      if (typeof XLSX === 'undefined') {
+        throw new Error("The spreadsheet parser is unavailable. Check your internet connection and try again.");
+      }
+      const data = ext === 'csv' ? new TextDecoder().decode(buffer) : new Uint8Array(buffer);
+      const workbook = XLSX.read(data, { type: ext === 'csv' ? 'string' : 'array', raw: false, dense: true });
+      const sheetName = workbook.SheetNames[0];
+      return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
+    }
+
+    const importDropzone = document.getElementById('import-dropzone');
+    importDropzone.addEventListener('click', event => {
+      if (event.target.closest('button') || event.target.id === 'import-file-input') return;
+      document.getElementById('import-file-input').click();
+    });
+    importDropzone.addEventListener('dragover', event => {
+      event.preventDefault();
+      importDropzone.classList.add('border-teal-600', 'bg-teal-100');
+    });
+    importDropzone.addEventListener('dragleave', () => {
+      importDropzone.classList.remove('border-teal-600', 'bg-teal-100');
+    });
+    importDropzone.addEventListener('drop', event => {
+      event.preventDefault();
+      importDropzone.classList.remove('border-teal-600', 'bg-teal-100');
+      if (event.dataTransfer.files.length !== 1) {
+        showToast("Drop one spreadsheet file at a time.", true);
+        return;
+      }
+      handleFileSelect(event);
+    });
 
     // Helper fallback for CSV 2D parsing if XLSX is offline
     function parseCSVTo2D(text) {
@@ -3278,16 +3447,58 @@
       if (!parsedImportData || parsedImportData.length === 0) return;
 
       const mode = document.querySelector('input[name="import_mode"]:checked').value;
+      const importCount = parsedImportData.length;
 
       if (mode === 'replace') {
         reagents = parsedImportData;
       } else {
+        const byName = new Map();
+        const byRef = new Map();
+        const byIdentity = new Map();
+        const addToIndex = (index, key, item) => {
+          if (!index.has(key)) index.set(key, new Set());
+          index.get(key).add(item);
+        };
+        const removeFromIndex = (index, key, item) => {
+          const matches = index.get(key);
+          if (!matches) return;
+          matches.delete(item);
+          if (matches.size === 0) index.delete(key);
+        };
+        const getUniqueMatch = matches => matches && matches.size === 1 ? matches.values().next().value : null;
+        const indexItem = item => {
+          const name = item.name.trim().toLowerCase();
+          const ref = (item.ref || '').trim().toLowerCase();
+          addToIndex(byName, name, item);
+          if (ref) addToIndex(byRef, ref, item);
+          addToIndex(byIdentity, JSON.stringify([name, ref]), item);
+        };
+        const unindexItem = item => {
+          const name = item.name.trim().toLowerCase();
+          const ref = (item.ref || '').trim().toLowerCase();
+          removeFromIndex(byName, name, item);
+          if (ref) removeFromIndex(byRef, ref, item);
+          removeFromIndex(byIdentity, JSON.stringify([name, ref]), item);
+        };
+        reagents.forEach(indexItem);
+
         parsedImportData.forEach(newR => {
-          const existing = reagents.find(r => (r.ref && r.ref === newR.ref) || r.name.toLowerCase() === newR.name.toLowerCase());
+          const normalizedName = newR.name.trim().toLowerCase();
+          const normalizedRef = (newR.ref || '').trim().toLowerCase();
+          const identityKey = JSON.stringify([normalizedName, normalizedRef]);
+          const existing = getUniqueMatch(byIdentity.get(identityKey)) ||
+            getUniqueMatch(byName.get(normalizedName)) ||
+            (normalizedRef ? getUniqueMatch(byRef.get(normalizedRef)) : null);
           if (existing) {
+            unindexItem(existing);
+            const existingId = existing.id;
             Object.assign(existing, newR);
+            existing.id = existingId;
+            indexItem(existing);
           } else {
+            newR.id = `import_${Date.now()}_${reagents.length}`;
             reagents.push(newR);
+            indexItem(newR);
           }
         });
       }
@@ -3303,11 +3514,12 @@
 
       saveData();
       closeModal('import-modal');
-      showToast(`Imported ${parsedImportData.length} reagents from ${uploadedPerformedBy ? uploadedPerformedBy + "'s" : "uploaded"} sheet!`);
+      showToast(`Imported ${importCount} reagents from ${uploadedPerformedBy ? uploadedPerformedBy + "'s" : "uploaded"} sheet!`);
       parsedImportData = null;
       document.getElementById('import-file-input').value = '';
       document.getElementById('import-preview-box').classList.add('hidden');
       document.getElementById('confirm-import-btn').disabled = true;
+      document.getElementById('import-status').classList.add('hidden');
     }
 
     // ----------------------------------------------------
