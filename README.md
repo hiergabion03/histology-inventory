@@ -79,7 +79,7 @@ STORAGE (SEALED STOCK):
 
 ### 3. Visual Liquid Level Gauge (Positioned Below Each Open Bottle):
 * Directly below each active in-use bottle on the bench, there is a dedicated liquid level bar:
-  * `[ ~100% Full ]` (Fresh bottle)
+  * `[ Open · 100% remaining ]` (Freshly opened bottle; sealed stock is tracked separately)
   * `[ ~50% Left ]` (Plenty remaining / slow-moving)
   * `[ ~25% Low ]` (Getting low)
   * `[ <10% Critical ]` (Nearly dry / urgent reorder)
@@ -175,6 +175,7 @@ You can now freely move data between Excel and the app with zero manual re-typin
 ### 📥 1. Uploading / Importing an Excel or CSV File
 * Click **`📥 Import`** in the top navigation bar.
 * Drag and drop your `.xlsx`, `.xls`, or `.csv` spreadsheet file (or click to browse).
+* Upload the original Excel workbook directly; no copying, re-saving, or conversion is needed. Excel imports read up to 1,000 rows from the first worksheet.
 * **Automatic Header & Metadata Recognition:**
   * The app automatically skips the title and instruction rows (Rows 1–6) and locates your table headers on **Row 7** (`Reference #`, `Manufacturer`, `Item Name`, etc.).
   * It automatically extracts the **Date Conducted** (e.g. *November 9, 2026*) and **Inventory Performed By** (e.g. *Marie Lorraine Arcala*) from Rows 3 & 4.
