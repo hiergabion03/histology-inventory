@@ -65,8 +65,8 @@
         <button onclick="openModal('export-modal')" class="bg-slate-700 hover:bg-slate-600 text-white font-medium px-3 py-2 rounded-lg flex items-center shadow-sm transition" title="Export to Excel, CSV, or Backup">
           <i data-lucide="download" class="w-4 h-4 mr-1.5"></i> Export
         </button>
-        <button onclick="resetToSampleData()" class="text-teal-200 hover:text-white p-2 rounded-lg transition" title="Reset to Original Excel Data">
-          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        <button type="button" onclick="clearInventory()" class="text-rose-200 hover:text-white p-2 rounded-lg transition" title="Clear all reagents" aria-label="Clear all reagents">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
@@ -176,19 +176,8 @@
       <!-- Test Purpose / Stain Kit Quick Selector -->
       <div class="pt-2 border-t border-slate-100 flex items-center gap-2 overflow-x-auto text-xs py-1">
         <span class="text-slate-400 font-medium whitespace-nowrap">Filter by Stain:</span>
-        <button id="all-stains-filter" onclick="setStainFilter('ALL')" class="stain-pill active text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md font-medium whitespace-nowrap">All (60)</button>
-        <button onclick="setStainFilter('Movat')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Movat (Pentachrome)</button>
-        <button onclick="setStainFilter('Trichrome')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Trichrome (Masson's)</button>
-        <button onclick="setStainFilter('Reticulin')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Reticulin (G&S)</button>
-        <button onclick="setStainFilter('Gram')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Gram (Brown-Hopps)</button>
-        <button onclick="setStainFilter('Jones')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Jones & GMS Silver</button>
-        <button onclick="setStainFilter('Congo Red')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Congo Red (Amyloid)</button>
-        <button onclick="setStainFilter('Giemsa')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Giemsa / May-Grunwald</button>
-        <button onclick="setStainFilter('Iron')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Iron (Prussian Blue)</button>
-        <button onclick="setStainFilter('Copper')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">Copper (Rhodanine)</button>
-        <button onclick="setStainFilter('AFB')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">AFB (Acid Fast)</button>
-        <button onclick="setStainFilter('PAS')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">PAS / Diastase</button>
-        <button onclick="setStainFilter('General')" class="stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap">General Lab Reagents</button>
+        <button id="all-stains-filter" onclick="setStainFilter('ALL', this)" class="stain-pill active text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md font-medium whitespace-nowrap">All (60)</button>
+        <div id="stain-filter-options" class="flex items-center gap-2"></div>
       </div>
     </div>
 
@@ -2078,12 +2067,22 @@
       renderInventory();
     }
 
-    function resetToSampleData() {
-      if (confirm("Reset inventory back to original sample data with all specific lot numbers?")) {
-        localStorage.removeItem(STORAGE_KEY);
-        loadData();
-        showToast("Reset to original data with specific lots!");
-      }
+    function clearInventory() {
+      if (!confirm("Remove every reagent and its stock, in-use, and lot records from this browser? This cannot be undone. Export a backup first if needed.")) return;
+
+      reagents = [];
+      currentFilter = 'ALL';
+      currentStainFilter = 'ALL';
+      document.getElementById("search-input").value = "";
+      document.querySelectorAll(".filter-pill").forEach(el => el.classList.remove("active", "bg-teal-800", "text-white"));
+      document.getElementById("all-items-filter").classList.add("active", "bg-teal-800", "text-white");
+      document.querySelectorAll(".stain-pill").forEach(el => {
+        el.classList.remove("active", "text-teal-700", "bg-teal-50", "border-teal-200");
+        el.classList.add("text-slate-600");
+      });
+      document.getElementById("all-stains-filter").classList.add("active", "text-teal-700", "bg-teal-50", "border-teal-200");
+      saveData();
+      showToast("All reagents removed. Import a workbook or add reagents to start again.");
     }
 
     // Modal Helpers
@@ -2374,6 +2373,45 @@
       document.getElementById("kpi-in-use").innerText = totalInUse;
       document.getElementById("all-items-filter").innerText = `All (${reagents.length})`;
       document.getElementById("all-stains-filter").innerText = `All (${reagents.length})`;
+      renderStainFilters();
+    }
+
+    function renderStainFilters() {
+      const container = document.getElementById("stain-filter-options");
+      const options = new Map();
+      reagents.forEach(item => {
+        const purpose = String(item.purpose || '').trim();
+        if (!purpose) return;
+        const separator = purpose.lastIndexOf(':');
+        const label = (separator === -1 ? purpose : purpose.slice(separator + 1)).trim();
+        const key = label.toLowerCase();
+        if (label && !options.has(key)) options.set(key, label);
+      });
+
+      const labels = Array.from(options.values()).sort((a, b) => a.localeCompare(b));
+      if (currentStainFilter !== 'ALL' && !options.has(currentStainFilter.toLowerCase())) {
+        currentStainFilter = 'ALL';
+      }
+
+      const allButton = document.getElementById("all-stains-filter");
+      allButton.classList.remove("active", "text-teal-700", "bg-teal-50", "border-teal-200");
+      if (currentStainFilter === 'ALL') {
+        allButton.classList.add("active", "text-teal-700", "bg-teal-50", "border-teal-200");
+      }
+
+      container.innerHTML = '';
+      labels.forEach(label => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'stain-pill text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-md whitespace-nowrap';
+        button.textContent = label;
+        button.addEventListener('click', () => setStainFilter(label, button));
+        if (currentStainFilter.toLowerCase() === label.toLowerCase()) {
+          button.classList.remove("text-slate-600");
+          button.classList.add("active", "text-teal-700", "bg-teal-50", "border", "border-teal-200");
+        }
+        container.appendChild(button);
+      });
     }
 
     // Filter controls
@@ -2394,13 +2432,14 @@
       renderInventory();
     }
 
-    function setStainFilter(stain) {
+    function setStainFilter(stain, target) {
       currentStainFilter = stain;
       document.querySelectorAll(".stain-pill").forEach(el => {
         el.classList.remove("active", "text-teal-700", "bg-teal-50", "border-teal-200");
         el.classList.add("text-slate-600");
       });
-      event.target.classList.add("active", "text-teal-700", "bg-teal-50", "border-teal-200");
+      target.classList.remove("text-slate-600");
+      target.classList.add("active", "text-teal-700", "bg-teal-50", "border-teal-200");
       renderInventory();
     }
 
@@ -2446,11 +2485,12 @@
       const pageCount = Math.max(1, Math.ceil(filtered.length / INVENTORY_PAGE_SIZE));
       inventoryPage = Math.min(inventoryPage, pageCount - 1);
       if (filtered.length === 0) {
+        const emptyInventory = reagents.length === 0;
         container.innerHTML = `
           <div class="text-center py-12 bg-white rounded-xl border border-slate-200 p-8">
             <i data-lucide="package-search" class="w-12 h-12 mx-auto text-slate-300 mb-3"></i>
-            <h4 class="text-base font-semibold text-slate-700">No reagents match your filter</h4>
-            <p class="text-xs text-slate-400 mt-1">Try clearing your search query or switching filters.</p>
+            <h4 class="text-base font-semibold text-slate-700">${emptyInventory ? 'Inventory is empty' : 'No reagents match your filter'}</h4>
+            <p class="text-xs text-slate-400 mt-1">${emptyInventory ? 'Import a workbook or add reagents to start a new inventory.' : 'Try clearing your search query or switching filters.'}</p>
           </div>
         `;
         lucide.createIcons();
@@ -3446,7 +3486,7 @@
     function parseUploadedRow(row, idx) {
       const normalized = {};
       for (const k of Object.keys(row)) {
-        normalized[k.trim().toLowerCase()] = row[k];
+        normalized[k.trim().toLowerCase().replace(/\s+/g, ' ')] = row[k];
       }
 
       const getCol = (...names) => {
@@ -3473,6 +3513,8 @@
 
       let stock = 0;
       let inUse = 0;
+      let stockQuantityKnown = false;
+      let inUseQuantityKnown = false;
       let inUseBatches = [];
       let stockBatches = [];
 
@@ -3480,8 +3522,14 @@
       const stockLotsStr = String(getCol('stock lots', 'stock lots') || '');
 
       if (inUseLotsStr || stockLotsStr) {
-        stock = parseInt(getCol('stock') || '0') || 0;
-        inUse = parseInt(getCol('in use', 'inuse') || '0') || 0;
+        const stockValue = getCol('stock');
+        const inUseValue = getCol('in use', 'inuse');
+        const parsedStock = parseInt(stockValue, 10);
+        const parsedInUse = parseInt(inUseValue, 10);
+        stockQuantityKnown = !isNaN(parsedStock);
+        inUseQuantityKnown = !isNaN(parsedInUse);
+        stock = stockQuantityKnown ? parsedStock : 0;
+        inUse = inUseQuantityKnown ? parsedInUse : 0;
 
         if (inUseLotsStr) {
           inUseLotsStr.split('|').forEach(part => {
@@ -3518,14 +3566,35 @@
         const stockMatch = currentQtyStr.match(/Stock\s*:\s*(\d+)/i);
         const inUseMatch = currentQtyStr.match(/In\s*Use\s*:\s*(\d+)/i);
 
-        if (stockMatch) stock = parseInt(stockMatch[1]);
-        if (inUseMatch) inUse = parseInt(inUseMatch[1]);
+        if (stockMatch) {
+          stock = parseInt(stockMatch[1]);
+          stockQuantityKnown = true;
+        }
+        if (inUseMatch) {
+          inUse = parseInt(inUseMatch[1]);
+          inUseQuantityKnown = true;
+        }
 
         if (!stockMatch && !inUseMatch) {
-          const directStock = parseInt(getCol('stock') || '');
-          const directInUse = parseInt(getCol('in use', 'inuse') || '');
-          if (!isNaN(directStock)) stock = directStock;
-          if (!isNaN(directInUse)) inUse = directInUse;
+          const directStockValue = getCol('stock');
+          const directInUseValue = getCol('in use', 'inuse');
+          const directStock = parseInt(directStockValue || '');
+          const directInUse = parseInt(directInUseValue || '');
+          if (!isNaN(directStock)) {
+            stock = directStock;
+            stockQuantityKnown = true;
+          }
+          if (!isNaN(directInUse)) {
+            inUse = directInUse;
+            inUseQuantityKnown = true;
+          }
+          if (!stockQuantityKnown && !inUseQuantityKnown) {
+            const currentQty = parseInt(currentQtyStr || '');
+            if (!isNaN(currentQty)) {
+              stock = currentQty;
+              stockQuantityKnown = true;
+            }
+          }
         }
 
         if (/(?:In\s*Use|Stock)\s*[-:]/i.test(comments)) {
@@ -3572,10 +3641,36 @@
         }
       }
 
-      if (inUseBatches.length === 0 && inUse > 0) {
+      const reconcileBatchQuantities = (batches, quantity, idPrefix, isInUse) => {
+        let remaining = Math.max(0, parseInt(quantity, 10) || 0);
+        const reconciled = [];
+        batches.forEach(batch => {
+          const batchQty = Math.max(0, parseInt(batch.qty, 10) || 0);
+          const retainedQty = Math.min(batchQty, remaining);
+          if (retainedQty > 0) reconciled.push({ ...batch, qty: retainedQty });
+          remaining -= retainedQty;
+        });
+        if (remaining > 0) {
+          const batch = {
+            id: `${idPrefix}_${Date.now()}_${idx}`,
+            qty: remaining,
+            lot: '',
+            exp: ''
+          };
+          if (isInUse) batch.fill = 'FULL';
+          reconciled.push(batch);
+        }
+        return reconciled;
+      };
+
+      if (inUseQuantityKnown) {
+        inUseBatches = reconcileBatchQuantities(inUseBatches, inUse, 'iu', true);
+      } else if (inUseBatches.length === 0 && inUse > 0) {
         inUseBatches.push({ id: 'iu_' + Date.now() + '_' + idx, qty: inUse, lot: '', exp: '', fill: 'FULL' });
       }
-      if (stockBatches.length === 0 && stock > 0) {
+      if (stockQuantityKnown) {
+        stockBatches = reconcileBatchQuantities(stockBatches, stock, 'stk', false);
+      } else if (stockBatches.length === 0 && stock > 0) {
         stockBatches.push({ id: 'stk_' + Date.now() + '_' + idx, qty: stock, lot: '', exp: '' });
       }
 

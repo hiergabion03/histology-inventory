@@ -182,6 +182,8 @@ You can now freely move data between Excel and the app with zero manual re-typin
 * Choose your import action:
   * **Replace Current Inventory:** Wipes the current list and replaces it with the uploaded file (ideal when syncing with a master departmental inventory).
   * **Merge & Update:** Updates counts and lot numbers for existing items, and automatically appends any new reagents found in the file.
+* **Clear Inventory:** The trash button removes all reagent records and their stock, in-use, and lot details from this browser after confirmation. Export a backup first if needed.
+* Stain filter options are generated from the current reagent list, so clearing inventory removes old options and importing a different workbook updates them.
 * The preview box confirms the file name, number of reagents, date, and technician name. Click **"Import Reagents"** to apply it instantly!
 
 ### 📋 2. Live Audit Compliance Bar
